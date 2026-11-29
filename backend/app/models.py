@@ -104,6 +104,7 @@ class Transaccion(Base):
     monto = Column(Float, nullable=False)
     origen_registro = Column(String(30), default="MANUAL")  # MANUAL | FACTURA_OCR | SIRI_VOZ | ANDROID_VOZ
     creado_en = Column(DateTime(timezone=True), default=_utcnow)
+    estado_pago = Column(String(20), default="LIQUIDADO", nullable=False)  # COBRADO | PROGRAMADO | LIQUIDADO | PENDIENTE
 
     usuario = relationship("Usuario", back_populates="transacciones")
     cuenta = relationship("Cuenta", back_populates="transacciones")
@@ -142,3 +143,57 @@ class Deuda(Base):
     estado = Column(String(25), default="ACTIVA")
 
     usuario = relationship("Usuario", back_populates="deudas")
+
+
+class GastoFijoPlantilla(Base):
+    """Lista base de gastos fijos mensuales que se cargan cada mes."""
+
+    __tablename__ = "gastos_fijos_plantilla"
+
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    descripcion = Column(String(140), nullable=False)
+    categoria = Column(String(80), default="Hogar y Servicios")
+    clasificacion = Column(String(20), default="FIJO")  # FIJO | CASUAL
+    monto_base = Column(Float, nullable=False)
+    cuenta_defecto_id = Column(Integer, ForeignKey("cuentas.id"), nullable=True)
+    deuda_id = Column(Integer, ForeignKey("deudas.id"), nullable=True)
+    meta_id = Column(Integer, ForeignKey("metas_economicas.id"), nullable=True)
+    activa = Column(Boolean, default=True, nullable=False)
+    creado_en = Column(DateTime(timezone=True), default=_utcnow)
+
+    usuario = relationship("Usuario")
+    cuenta_defecto = relationship("Cuenta")
+    deuda = relationship("Deuda")
+    meta = relationship("MetaEconomica")
+    registros_mes = relationship(
+        "GastoFijoMes", back_populates="plantilla", cascade="all, delete-orphan"
+    )
+
+
+class GastoFijoMes(Base):
+    """Instancia mensual de un gasto fijo para controlar si está LIQUIDADO (SI/NO)."""
+
+    __tablename__ = "gastos_fijos_mes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    plantilla_id = Column(Integer, ForeignKey("gastos_fijos_plantilla.id"), nullable=True)
+    anio_mes = Column(String(7), index=True, nullable=False)  # Ej: "2026-12"
+    descripcion = Column(String(140), nullable=False)
+    categoria = Column(String(80), default="Hogar y Servicios")
+    clasificacion = Column(String(20), default="FIJO")  # FIJO | CASUAL
+    monto = Column(Float, nullable=False)
+    liquidado = Column(Boolean, default=False, nullable=False)  # False = NO, True = SI
+    fecha_liquidacion = Column(Date, nullable=True)
+    cuenta_id = Column(Integer, ForeignKey("cuentas.id"), nullable=True)
+    deuda_id = Column(Integer, ForeignKey("deudas.id"), nullable=True)
+    meta_id = Column(Integer, ForeignKey("metas_economicas.id"), nullable=True)
+    transaccion_id = Column(Integer, ForeignKey("transacciones.id"), nullable=True)
+
+    usuario = relationship("Usuario")
+    plantilla = relationship("GastoFijoPlantilla", back_populates="registros_mes")
+    cuenta = relationship("Cuenta")
+    deuda = relationship("Deuda")
+    meta = relationship("MetaEconomica")
+    transaccion = relationship("Transaccion")
