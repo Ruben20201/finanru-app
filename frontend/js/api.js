@@ -1,10 +1,19 @@
-const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
+const LOCAL_API_BASE_URL = "http://127.0.0.1:8000";
+const PROD_API_BASE_URL = "https://finanru-app.onrender.com";
+
+const DEFAULT_API_BASE_URL =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "127.0.0.1" ||
+    window.location.hostname === "localhost")
+    ? LOCAL_API_BASE_URL
+    : PROD_API_BASE_URL;
+
 const TOKEN_STORAGE_KEY = "finanru_access_token";
 const BASE_URL_STORAGE_KEY = "finanru_api_base_url";
 
 export function getBaseUrl() {
   const saved = localStorage.getItem(BASE_URL_STORAGE_KEY);
-  return (saved && saved.trim()) || DEFAULT_API_BASE_URL;
+  return (saved && saved.trim().replace(/\/+$/, "")) || DEFAULT_API_BASE_URL;
 }
 
 export function setBaseUrl(url) {
@@ -47,7 +56,8 @@ async function request(path, { method = "GET", body = null, auth = true } = {}) 
     }
   }
 
-  const response = await fetch(`${getBaseUrl()}${path}`, {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const response = await fetch(`${getBaseUrl()}${normalizedPath}`, {
     method,
     headers,
     body: body !== null ? JSON.stringify(body) : undefined,
